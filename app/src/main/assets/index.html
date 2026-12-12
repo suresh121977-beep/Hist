@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hist</title>
+<style>
+:root{--bg:#10151c;--card:#19212c;--tx:#e8eef6;--mu:#8a98aa;--ac:#db2777;--g:#22c55e;--r:#ef4444;--bd:#2a3545}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:12px system-ui,sans-serif;padding:5px}
+.row{display:flex;gap:4px;align-items:center}
+input{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:6px;font-size:13px;min-width:0;width:100%}
+button{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:6px 8px;font-size:12px}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.mic.rec{background:var(--r);color:#fff}
+.hd{flex-wrap:wrap;display:flex;justify-content:space-between;margin:6px 0 4px;font-weight:600}
+.mu{color:var(--mu);font-size:11px}
+.g{display:grid;grid-template-columns:1fr;gap:3px;margin-top:6px}
+.c{padding:5px 8px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:13px;border:1px solid var(--bd);border-radius:7px;background:var(--card)}
+.c b{font-size:11px;color:var(--mu)}
+.c.h b{color:var(--g)}.c.l b{color:var(--r)}
+.c.k{border-color:#475569}
+.c.cm{background:var(--ac);border-color:var(--ac);color:#fff}.c.cm b{color:#fff}
+.c:active{outline:2px solid var(--ac)}
+.f{display:grid;grid-template-columns:1fr;gap:4px;margin-top:6px}
+.f>div{display:flex;align-items:center;gap:6px}
+.f label{width:46px;flex:none;font-size:11px;color:var(--mu)}
+.sec{display:none;margin-top:6px}.sec.show{display:block}
+#sug{display:none;margin-top:4px;max-height:170px;overflow-y:auto;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+.sg{padding:7px 8px;border-bottom:1px solid var(--bd);display:flex;gap:6px;align-items:baseline}
+.sg:last-child{border:0}.sg:active{background:var(--ac)}
+.sg b{white-space:nowrap}.sg span{color:var(--mu);font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg i{font-size:10px;color:var(--ac);font-style:normal}
+#toast{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:var(--ac);color:#fff;padding:5px 12px;border-radius:14px;font-size:12px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+#toast.s{opacity:1}
+.err{color:var(--r);font-size:11px;margin-top:4px}
+</style></head><body>
+<div class="row">
+  <input id="sym" placeholder="Type 2-3 letters or 🎤" autocapitalize="characters" autocomplete="off">
+  <button class="mic" id="mic">🎤</button><button id="go">Go</button>
+</div>
+<div id="sug"></div>
+<div id="err" class="err"></div>
+<div id="info" class="hd" style="display:none"><span id="nm"></span><span id="px"></span></div>
+
+<div class="row" style="margin-top:4px">
+  <button class="md on" data-m="fib" style="flex:1">Fib</button><button class="md" data-m="piv" style="flex:1">Pivot</button><button id="cfg">⚙</button>
+</div>
+<div class="row" style="margin-top:4px">
+  <button class="md" data-m="gan" style="flex:1">Gann ∠</button><button class="md" data-m="sqr" style="flex:1">Square</button>
+</div>
+<div class="row" id="basisRow" style="margin-top:4px">
+  <button class="bs on" data-b="w" style="flex:1">52 Week</button><button class="bs" data-b="a" style="flex:1">All-time</button>
+</div>
+<div class="f">
+  <div id="rowH"><label>High</label><input id="bh" type="number" step="0.05"></div>
+  <div id="rowL"><label>Low</label><input id="bl" type="number" step="0.05"></div>
+  <div id="rowC"><label>Close</label><input id="bc" type="number" step="0.05"></div>
+  <div id="rowP"><label>Price</label><input id="gp" type="number" step="0.05"></div>
+</div>
+<div id="dt" class="mu" style="margin-top:4px"></div>
+<div class="row" id="gaRow" style="margin-top:6px">
+  <button class="ga on" data-g="h" style="flex:1">From High</button><button class="ga" data-g="l" style="flex:1">From Low</button>
+</div>
+<div class="row" id="dirRow" style="margin-top:6px">
+  <button class="dr on" data-d="u" style="flex:1">↑ Up</button><button class="dr" data-d="d" style="flex:1">↓ Down</button>
+</div>
+<div id="lt" class="mu" style="margin-top:6px"></div>
+<div class="g" id="lv"></div>
+
+<div class="sec" id="sCfg">
+  <label class="mu">Search exchange</label>
+  <div class="row"><button class="sx" data-x=".NS" style="flex:1">NSE</button><button class="sx" data-x=".BO" style="flex:1">BSE</button><button class="sx" data-x="" style="flex:1">All</button></div>
+</div>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id),A=window.Android;
+let D=null,cur={},gb='h',mode='fib',basis='w',dir='u',pick=null,tmr=0,tick=0.05,__id=0,__cb={};
+let S={sfx:'.NS'};try{Object.assign(S,JSON.parse(localStorage.getItem('hset')||'{}'))}catch(e){}
+const sv=()=>{try{localStorage.setItem('hset',JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('s');setTimeout(()=>t.classList.remove('s'),1100)}
+function copy(v){const s=String(v);if(A)A.copy(s);else{try{navigator.clipboard.writeText(s)}catch(e){}}toast('Copied '+s)}
+const r2=n=>Math.round(n/tick)*tick,fx=n=>r2(n).toFixed(2);
+const fd=(t,off)=>new Date((t+(off||0))*1000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'});
+
+function sx(){document.querySelectorAll('.sx').forEach(b=>b.classList.toggle('on',b.dataset.x==S.sfx))}
+document.querySelectorAll('.sx').forEach(b=>b.onclick=()=>{S.sfx=b.dataset.x;sv();sx()});sx();
+
+window.__f=(id,ok,t)=>{const c=__cb[id];delete __cb[id];if(!c)return;if(!ok)return c(null);try{c(JSON.parse(t))}catch(e){c(null)}};
+function jget(u){return new Promise((res,rej)=>{
+  if(A){const id=++__id;__cb[id]=t=>t==null?rej(new Error('x')):res(t);A.fetch(id,u)}
+  else fetch(u).then(r=>r.json()).then(res,rej)})}
+const chart=async u=>(await jget(u)).chart.result[0];
+function candles(r){const q=r.indicators.quote[0],o=[];r.timestamp.forEach((t,i)=>{if(q.high[i]!=null&&q.low[i]!=null&&q.close[i]!=null)o.push({t,h:q.high[i],l:q.low[i],c:q.close[i]})});return o}
+function ext(a,off){let H=a[0],L=a[0];a.forEach(x=>{if(x.h>H.h)H=x;if(x.l<L.l)L=x});return{h:H.h,hd:fd(H.t,off),l:L.l,ld:fd(L.t,off)}}
+function norm(s){s=s.toUpperCase().replace(/\s+/g,'').replace(/\.+$/,'');return /[.^=]/.test(s)?s:s+S.sfx}
+const base=s=>s.replace(/\.(NS|BO)$/,'');
+
+async function suggest(q){
+  try{
+    const j=await jget('https://query1.finance.yahoo.com/v1/finance/search?q='+encodeURIComponent(q)+'&quotesCount=15&newsCount=0&listsCount=0');
+    let a=(j.quotes||[]).filter(x=>x.symbol&&['EQUITY','ETF','INDEX'].includes(x.quoteType));
+    if(S.sfx){const b=a.filter(x=>x.symbol.endsWith(S.sfx));if(b.length)a=b}
+    return a.slice(0,8);
+  }catch(e){return []}
+}
+function showSug(a){
+  const L=$('sug');if(!a.length){L.style.display='none';return}
+  L.innerHTML=a.map(x=>`<div class="sg" data-s="${esc(x.symbol)}"><b>${esc(base(x.symbol))}</b><span>${esc(x.shortname||x.longname||'')}</span><i>${esc(x.exchDisp||'')}</i></div>`).join('');
+  L.style.display='block';
+}
+$('sym').oninput=()=>{
+  pick=null;clearTimeout(tmr);const q=$('sym').value.trim();
+  if(q.length<2){$('sug').style.display='none';return}
+  tmr=setTimeout(async()=>{const a=await suggest(q);if($('sym').value.trim()==q)showSug(a)},300);
+};
+$('sug').onclick=e=>{const r=e.target.closest('.sg');if(!r)return;pick=r.dataset.s;$('sym').value=base(pick);if(document.activeElement)document.activeElement.blur();load()};
+
+async function load(retry){
+  const q=$('sym').value.trim();if(!q)return;
+  $('sug').style.display='none';
+  const y=pick||norm(q);$('err').textContent='Loading full history…';
+  try{
+    const r=await chart(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?interval=1d&range=max`);
+    const c=candles(r);if(c.length<5)throw new Error('no data');
+    const off=r.meta.gmtoffset||0,last=c[c.length-1],cut=last.t-365*86400;
+    const px=r.meta.regularMarketPrice||last.c;
+    tick=/\.(NS|BO)$/.test(y)?0.05:0.01;
+    D={w:Object.assign(ext(c.filter(x=>x.t>=cut),off),{c:px}),a:Object.assign(ext(c,off),{c:px})};
+    cur={p:px};
+    $('info').style.display='flex';$('nm').textContent=y;$('px').textContent=(r.meta.currency=='INR'?'₹':'')+px.toFixed(2);
+    $('err').textContent='';fill();
+  }catch(e){
+    if(!retry){const a=await suggest(q);if(a.length){pick=a[0].symbol;$('sym').value=base(pick);return load(true)}}
+    $('err').textContent='Could not fetch "'+y+'". Check name / internet.';
+  }
+}
+function fill(){
+  if(!D)return;const b=D[basis];
+  if(cur.p)$('gp').value=cur.p.toFixed(2);
+  $('bh').value=b.h.toFixed(2);$('bl').value=b.l.toFixed(2);$('bc').value=b.c.toFixed(2);
+  $('dt').innerHTML='High: '+b.hd+'<br>Low: '+b.ld;
+  calc();
+}
+const pc=r=>String(+(r*100).toFixed(1))+'%';
+function calc(){
+  const m=mode,sh=(id,on)=>$(id).style.display=on?'flex':'none';
+  sh('rowC',m=='piv');sh('dirRow',m=='fib');sh('gaRow',m=='gan');sh('basisRow',m!='sqr');
+  sh('rowH',m!='sqr');sh('rowL',m!='sqr');sh('rowP',m=='sqr');$('dt').style.display=m=='sqr'?'none':'block';
+  const bn=basis=='w'?'52W':'All-time';
+  $('lt').textContent=m=='fib'?(dir=='u'?'Up move: Low → High':'Down move: High → Low'):m=='piv'?'Pivot from High / Low / Close':m=='gan'?'Gann angles · '+bn+(gb=='h'?' High':' Low'):'Perfect squares (4, 9, 16, 25…) · 3 support + 3 resistance';
+  const rows=[];let ref=cur.p;
+  if(m=='sqr'){
+    const p=+$('gp').value;if(!(p>0)){$('lv').innerHTML='';return}
+    ref=p;
+    const n0=Math.floor(Math.sqrt(p)+1e-9),ns=Math.abs(n0*n0-p)<1e-9?n0-1:n0;
+    for(let i=0;i<3;i++){const u=n0+1+i,d=ns-i;rows.push({l:'R'+(i+1)+' · '+u+'²',v:u*u});if(d>0)rows.push({l:'S'+(i+1)+' · '+d+'²',v:d*d})}
+    rows.push({l:'Price',v:p,cm:1});
+  }else{
+    const H=+$('bh').value,L=+$('bl').value,C=+$('bc').value,R=H-L;
+    if(!(H>0&&L>=0&&H>L)||(m=='piv'&&!(C>0))){$('lv').innerHTML='';return}
+    if(m=='fib'){
+      const up=dir=='u';
+      [0,.236,.382,.5,.618,.786,1].forEach(r=>{
+        const v=up?H-r*R:L+r*R,key=r==0||r==1,hi=(up&&r==0)||(!up&&r==1);
+        rows.push({l:key?(hi?'High':'Low'):'Ret '+pc(r),v,k:key});
+      });
+      [1.272,1.414,1.618,2,2.618].forEach(r=>rows.push({l:'Ext '+pc(r),v:up?L+r*R:H-r*R}));
+    }else if(m=='piv'){
+      const P=(H+L+C)/3;
+      [['R3',H+2*(P-L)],['R2',P+R],['R1',2*P-L],['Pivot',P],['S1',2*P-H],['S2',P-R],['S3',L-2*(H-P)]].forEach(a=>rows.push({l:a[0],v:a[1],k:a[0]=='Pivot'}));
+    }else{
+      const B=gb=='h'?H:L,sq=Math.sqrt(B);
+      rows.push({l:gb=='h'?'High':'Low',v:B,k:true});
+      [45,90,135,180,225,270,315,360].forEach(a=>{
+        rows.push({l:'+'+a+'°',v:Math.pow(sq+a/180,2)});
+        const d=sq-a/180;if(d>0)rows.push({l:'−'+a+'°',v:d*d});
+      });
+    }
+    if(cur.p)rows.push({l:'CMP',v:cur.p,cm:1});
+  }
+  const rr=rows.filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  $('lv').innerHTML=rr.map(x=>`<div class="c ${x.cm?'cm':x.v>ref?'h':'l'}${x.k?' k':''}" data-v="${fx(x.v)}"><b>${x.l}</b>${fx(x.v)}</div>`).join('');
+}
+document.addEventListener('click',ev=>{const c=ev.target.closest('.c');if(c&&c.dataset.v)copy(c.dataset.v)});
+['bh','bl','bc','gp'].forEach(i=>$(i).oninput=calc);
+document.querySelectorAll('.ga').forEach(b=>b.onclick=()=>{gb=b.dataset.g;document.querySelectorAll('.ga').forEach(x=>x.classList.toggle('on',x==b));calc()});
+document.querySelectorAll('.md').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('.md').forEach(x=>x.classList.toggle('on',x==b));calc()});
+document.querySelectorAll('.bs').forEach(b=>b.onclick=()=>{basis=b.dataset.b;document.querySelectorAll('.bs').forEach(x=>x.classList.toggle('on',x==b));fill()});
+document.querySelectorAll('.dr').forEach(b=>b.onclick=()=>{dir=b.dataset.d;document.querySelectorAll('.dr').forEach(x=>x.classList.toggle('on',x==b));calc()});
+$('cfg').onclick=()=>$('sCfg').classList.toggle('show');
+$('go').onclick=()=>{if(document.activeElement)document.activeElement.blur();load()};
+$('sym').onkeydown=e=>{if(e.key=='Enter')$('go').click()};
+
+if(A){
+  document.addEventListener('focusin',e=>{if(e.target.matches('input'))A.kb(true)});
+  document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!a.matches('input'))A.kb(false)},250));
+  $('mic').onclick=()=>{$('mic').classList.add('rec');A.startVoice()};
+  window.onVoiceEnd=()=>$('mic').classList.remove('rec');
+  window.onVoice=t=>{window.onVoiceEnd();pick=null;$('sym').value=t.replace(/[\s.]+/g,'').toUpperCase();load()};
+}else $('mic').style.display='none';
+calc();
+</script></body></html>
